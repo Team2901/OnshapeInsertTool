@@ -86,6 +86,7 @@ Parts libraries are libraries of Onshape documents. Owners of the libraries can 
 - **Parts Library Document**
   - This document appears as ⏍{library_name}⏍ for example ⏍Pitsco⏍ 
   - All information related to the parts library is stored in this file. The raw json data can be viewed by accessing the elements of the document.
+
 - **Parts Library Raw Document**
   - This document appears as ⏍︴RAW DON'T RENAME︴{library_name} ⏍
   - This document is created when a parts library is created by cloning a folder. It is used for scanning the library delta.

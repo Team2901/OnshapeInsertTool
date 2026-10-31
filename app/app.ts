@@ -84,6 +84,8 @@ import { RequestCache } from './common/requestcache';
 import { CoalescedSave } from './common/coalescedsave';
 
 const GLOBAL_LIBRARY_CACHE_TTL = 3 * 60 * 60 * 1000;
+declare const __VERSION__: string;
+declare const __DATE_BUILT__: string;
 
 export interface magicIconInfo {
     label: string;
@@ -176,16 +178,24 @@ export class App extends BaseApp {
         load: () => Promise<T>
     ): Promise<T> {
         if (!this.visitedGlobalLibraries) this.visitedGlobalLibraries = new Set();
-        const isGlobal = libraryId === 'GL' ||
+        const isGlobal =
+            libraryId === 'GL' ||
             (this.globalLibrariesNodes || []).indexOf(libraryId) !== -1 ||
             this.visitedGlobalLibraries.has(libraryId) ||
             (this.currentBreadcrumbs || []).some((node) => node.id === 'GL');
         if (!isGlobal) return load();
         this.visitedGlobalLibraries.add(libraryId);
-        if (!this.globalLibraryReads) this.globalLibraryReads = new RequestCache<any>(GLOBAL_LIBRARY_CACHE_TTL, 128);
+        if (!this.globalLibraryReads)
+            this.globalLibraryReads = new RequestCache<any>(
+                GLOBAL_LIBRARY_CACHE_TTL,
+                128
+            );
         const revision = this.libraries.browseRevision || 0;
-        return this.globalLibraryReads.get(revision + ':' + key, load)
-            .then((value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+        return this.globalLibraryReads
+            .get(revision + ':' + key, load)
+            .then((value) =>
+                value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+            );
     }
 
     // Rendering normalizes library names and node types, so never render cached objects directly.
@@ -193,7 +203,9 @@ export class App extends BaseApp {
         key: string,
         load: () => Promise<BTGlobalTreeNodesInfo>
     ): Promise<BTGlobalTreeNodesInfo> {
-        return this.folderPages.get(key, load).then((info) => JSON.parse(JSON.stringify(info)));
+        return this.folderPages
+            .get(key, load)
+            .then((info) => JSON.parse(JSON.stringify(info)));
     }
 
     private globalLibrariesNodes: string[] = [
@@ -609,18 +621,28 @@ export class App extends BaseApp {
      * @param location Location to
      */
     public saveLastLocation(location: folderLocation): void {
-        this.getLastLocationSave().schedule(this.normalizeLastLocation(location.pathToRoot));
+        this.getLastLocationSave().schedule(
+            this.normalizeLastLocation(location.pathToRoot)
+        );
     }
 
-    private normalizeLastLocation(locations: BTGlobalTreeNodeInfo[]): BTGlobalTreeNodeInfo[] {
-        return !locations?.length || (locations.length === 1 && locations[0].jsonType === 'home')
-            ? [] : locations;
+    private normalizeLastLocation(
+        locations: BTGlobalTreeNodeInfo[]
+    ): BTGlobalTreeNodeInfo[] {
+        return !locations?.length ||
+            (locations.length === 1 && locations[0].jsonType === 'home')
+            ? []
+            : locations;
     }
 
-    private getLastLocationSave(savedLocation?: BTGlobalTreeNodeInfo[]): CoalescedSave<BTGlobalTreeNodeInfo[]> {
+    private getLastLocationSave(
+        savedLocation?: BTGlobalTreeNodeInfo[]
+    ): CoalescedSave<BTGlobalTreeNodeInfo[]> {
         if (!this.lastLocationSave) {
-            this.lastLocationSave = new CoalescedSave((pathToRoot) =>
-                this.preferences.setLastKnownLocation(pathToRoot), 500, savedLocation
+            this.lastLocationSave = new CoalescedSave(
+                (pathToRoot) => this.preferences.setLastKnownLocation(pathToRoot),
+                500,
+                savedLocation
             );
             // Start pending work when the panel is hidden or closed; completion on close is best effort.
             window.addEventListener('pagehide', () => this.lastLocationSave.flush());
@@ -3027,9 +3049,11 @@ export class App extends BaseApp {
     ): Promise<BTInsertableInfo[]> {
         const versionId = item.recentVersion && item.recentVersion.id;
         if (!versionId) return this.fetchInsertChoices(item, insertType);
-        if (!this.insertChoices) this.insertChoices = new RequestCache<BTInsertableInfo[]>(5 * 60 * 1000, 128);
+        if (!this.insertChoices)
+            this.insertChoices = new RequestCache<BTInsertableInfo[]>(5 * 60 * 1000, 128);
         const key = JSON.stringify([item.id, versionId, insertType]);
-        return this.insertChoices.get(key, () => this.fetchInsertChoices(item, insertType))
+        return this.insertChoices
+            .get(key, () => this.fetchInsertChoices(item, insertType))
             .then((choices) => JSON.parse(JSON.stringify(choices)));
     }
 
@@ -3116,10 +3140,7 @@ export class App extends BaseApp {
                         elementName.indexOf('PARTS DO NOT USE') >= 0 ||
                         elementName.indexOf('DO NOT USE PARTS') >= 0
                     ) {
-                        if (
-                            element.parentId !== undefined &&
-                            element.parentId !== null
-                        ) {
+                        if (element.parentId !== undefined && element.parentId !== null) {
                             dropParents[element.parentId] = true;
                         } else {
                             delete insertMap[element.id];
@@ -4617,21 +4638,25 @@ export class App extends BaseApp {
         refreshNodes?: boolean
     ) {
         this.getGlobalLibraryRead('GL', 'global-list', () =>
-            Promise.all(this.globalLibrariesNodes.map((did) =>
-                this.onshape.documentApi.getDocument({ did })
-            ))
-        ).then((documents: BTGlobalTreeNodeInfo[]) => {
-            const recentNode: BTGlobalTreeNodesInfo = {
-                pathToRoot,
-                next: (index + 1).toString(),
-                href: undefined,
-                items: documents,
-            };
-            this.ProcessNodeResults(recentNode, accessId, undefined, true);
-        }).catch(error => {
-            //todo: finish this
-            this.addText(error);
-        });
+            Promise.all(
+                this.globalLibrariesNodes.map((did) =>
+                    this.onshape.documentApi.getDocument({ did })
+                )
+            )
+        )
+            .then((documents: BTGlobalTreeNodeInfo[]) => {
+                const recentNode: BTGlobalTreeNodesInfo = {
+                    pathToRoot,
+                    next: (index + 1).toString(),
+                    href: undefined,
+                    items: documents,
+                };
+                this.ProcessNodeResults(recentNode, accessId, undefined, true);
+            })
+            .catch((error) => {
+                //todo: finish this
+                this.addText(error);
+            });
     }
 
     public processInsertablesSearch(
@@ -4785,55 +4810,59 @@ export class App extends BaseApp {
         return new Promise((resolve, reject) => {
             this.getGlobalLibraryRead(id, 'search:' + id, () =>
                 this.libraries.getLibrarySearchInfo(id)
-            ).then((res) => {
-                if (res === undefined) res = [];
-                let items = res as SearchInfoNode[];
-                console.log(`library ${id} has ${items.length} items`);
+            )
+                .then((res) => {
+                    if (res === undefined) res = [];
+                    let items = res as SearchInfoNode[];
+                    console.log(`library ${id} has ${items.length} items`);
 
-                const re = new RegExp(match, 'gmi');
-                this.currentSearchItems = (
-                    this.currentSearchItems.concat(
-                        items.filter((item) => {
-                            if (exactMatchReg !== undefined) {
-                                const matches = item.name
-                                    .toLowerCase()
-                                    .match(exactMatchReg);
-                                if (
-                                    matches === null ||
-                                    (matches && exactMatches.length === 0)
-                                )
-                                    return false;
-                            }
-                            return (
-                                (
-                                    item.name.toLowerCase() +
-                                    ' ' +
-                                    (item.partNumber || '') +
-                                    ' '
-                                ).match(re) !== null
-                            );
-                        }) as Array<{ id: string; partNumber: string; name: string }>
-                    ) as SearchInfoNode[]
-                ).sort((a, b) => {
-                    if (exactSearch != undefined) {
-                        const exact =
-                            (a.name.toLowerCase().indexOf(exactSearch) != -1 ? 0 : 1) -
-                            (b.name.toLowerCase().indexOf(exactSearch) != -1 ? 0 : 1);
-                        if (exact !== 0) return exact;
-                    }
-                    const config =
-                        (a.name.toLowerCase().indexOf('configurable') > 0 ? 0 : 1) -
-                        (b.name.toLowerCase().indexOf('configurable') > 0 ? 0 : 1);
-                    if (config !== 0) return config;
-                    return (
-                        (b.name + ' ' + (b.partNumber || '') + ' ').match(re).length -
-                        (a.name + ' ' + (a.partNumber || '') + ' ').match(re).length
-                    );
-                });
+                    const re = new RegExp(match, 'gmi');
+                    this.currentSearchItems = (
+                        this.currentSearchItems.concat(
+                            items.filter((item) => {
+                                if (exactMatchReg !== undefined) {
+                                    const matches = item.name
+                                        .toLowerCase()
+                                        .match(exactMatchReg);
+                                    if (
+                                        matches === null ||
+                                        (matches && exactMatches.length === 0)
+                                    )
+                                        return false;
+                                }
+                                return (
+                                    (
+                                        item.name.toLowerCase() +
+                                        ' ' +
+                                        (item.partNumber || '') +
+                                        ' '
+                                    ).match(re) !== null
+                                );
+                            }) as Array<{ id: string; partNumber: string; name: string }>
+                        ) as SearchInfoNode[]
+                    ).sort((a, b) => {
+                        if (exactSearch != undefined) {
+                            const exact =
+                                (a.name.toLowerCase().indexOf(exactSearch) != -1
+                                    ? 0
+                                    : 1) -
+                                (b.name.toLowerCase().indexOf(exactSearch) != -1 ? 0 : 1);
+                            if (exact !== 0) return exact;
+                        }
+                        const config =
+                            (a.name.toLowerCase().indexOf('configurable') > 0 ? 0 : 1) -
+                            (b.name.toLowerCase().indexOf('configurable') > 0 ? 0 : 1);
+                        if (config !== 0) return config;
+                        return (
+                            (b.name + ' ' + (b.partNumber || '') + ' ').match(re).length -
+                            (a.name + ' ' + (a.partNumber || '') + ' ').match(re).length
+                        );
+                    });
 
-                if (skipRender) return resolve(this.currentSearchItems.length > 0);
-                resolve(this.getSearchItemByIndex(accessId, 0));
-            }).catch(reject);
+                    if (skipRender) return resolve(this.currentSearchItems.length > 0);
+                    resolve(this.getSearchItemByIndex(accessId, 0));
+                })
+                .catch(reject);
         });
     }
 
@@ -4851,7 +4880,10 @@ export class App extends BaseApp {
         fetch('./' + this.appName + '/INSTRUCTIONS_HELP.md').then((res) => {
             if (res === undefined) return;
             res.text().then((res2) => {
-                this.processMarkdownFile(res2, accessId);
+                // Prepend version and build date to the Markdown
+                const header = `**Version:** ${__VERSION__} | **Built:** ${__DATE_BUILT__}\n\n`;
+
+                this.processMarkdownFile(header + res2, accessId);
                 if (this.onshape.freeUser)
                     this.createFreeUserInfo(document.getElementById('dump'));
             });
@@ -5230,10 +5262,9 @@ export class App extends BaseApp {
             case 'folder': {
                 this.getFolderPage('page:' + info.next, () =>
                     this.onshape.OnshapeRequest(info.next, BTGlobalTreeNodesInfoFromJSON)
-                )
-                    .then((res: BTGlobalTreeNodesInfo) => {
-                        this.ProcessNodeResults(res, accessId, teamroot);
-                    });
+                ).then((res: BTGlobalTreeNodesInfo) => {
+                    this.ProcessNodeResults(res, accessId, teamroot);
+                });
                 break;
             }
             case 'magic': {
@@ -5500,36 +5531,45 @@ export class App extends BaseApp {
                             'Library does not exist\nPlease recover it or remove this library';
                         this.processMagicNode(this.currentBreadcrumbs[0].id, accessId);
                     } else {
-                        dumpNodes.innerText = 'Unable to load library. Open it again to retry.';
+                        dumpNodes.innerText =
+                            'Unable to load library. Open it again to retry.';
                     }
                 });
         } else if (item.jsonType === 'proxy-folder') {
-            this.libraryContexts.get(item.projectId, () =>
-                this.getGlobalLibraryRead(item.projectId, 'library:' + item.projectId, () =>
-                    this.libraries.getProxyLibrary(undefined, item.projectId)
+            this.libraryContexts
+                .get(item.projectId, () =>
+                    this.getGlobalLibraryRead(
+                        item.projectId,
+                        'library:' + item.projectId,
+                        () => this.libraries.getProxyLibrary(undefined, item.projectId)
+                    ).then((res) => res && res.library)
                 )
-                    .then((res) => res && res.library)
-            ).then((library) => {
-                if (!this.validAccessId(accessId)) return;
-                if (library !== undefined) {
-                    this.addBreadcrumbNode(item);
-                    //use breadcrumbs for library
-                    return this.getGlobalLibraryRead(item.projectId, 'folder:' + item.projectId + ':' + item.id, () =>
-                        this.libraries.getProxyFolder(library, item.id)
-                    ).then((res) => {
-                        this.ProcessNodeResults(
-                            {
-                                items: res,
-                                pathToRoot: this.currentBreadcrumbs,
-                            },
-                            accessId,
-                            teamroot
-                        );
-                    });
-                }
-            }).catch(() => {
-                if (this.validAccessId(accessId)) dumpNodes.innerText = 'Unable to load library folder. Open it again to retry.';
-            });
+                .then((library) => {
+                    if (!this.validAccessId(accessId)) return;
+                    if (library !== undefined) {
+                        this.addBreadcrumbNode(item);
+                        //use breadcrumbs for library
+                        return this.getGlobalLibraryRead(
+                            item.projectId,
+                            'folder:' + item.projectId + ':' + item.id,
+                            () => this.libraries.getProxyFolder(library, item.id)
+                        ).then((res) => {
+                            this.ProcessNodeResults(
+                                {
+                                    items: res,
+                                    pathToRoot: this.currentBreadcrumbs,
+                                },
+                                accessId,
+                                teamroot
+                            );
+                        });
+                    }
+                })
+                .catch(() => {
+                    if (this.validAccessId(accessId))
+                        dumpNodes.innerText =
+                            'Unable to load library folder. Open it again to retry.';
+                });
         } else if (item.jsonType === 'home') {
             this.processHome(dumpNodes);
         } else if (item.jsonType === 'magic' || item.resourceType === 'magic') {
