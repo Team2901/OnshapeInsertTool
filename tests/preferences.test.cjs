@@ -1,8 +1,16 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 const { test } = require('node:test');
+
+const runtimeExports = {};
+const runtimePath = path.join(path.dirname(require.resolve('onshape-typescript-fetch')), 'runtime.ts');
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(runtimePath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2018 },
+}).outputText, { exports: runtimeExports, URLSearchParams, FormData, Blob });
+const { BaseAPI, Configuration } = runtimeExports;
 
 // Use the real token helper: it returns the complete Authorization header, including Bearer.
 const apiExports = {};
@@ -19,7 +27,7 @@ function harness(storage = new Map(), options = {}) {
         getItem: key => storage.has(key) ? storage.get(key) : null,
         setItem: (key, value) => { if (options.blockWrite) throw new Error('blocked'); storage.set(key, value); },
     };
-    vm.runInNewContext(code.outputText, { exports, localStorage, navigator: { locks: options.locks }, console: { info() {}, warn() {}, log() {} },
+    vm.runInNewContext(code.outputText, { exports, localStorage, Headers, navigator: { locks: options.locks }, console: { info() {}, warn() {}, log() {} },
         require: name => name === 'onshape-typescript-fetch' ? {
             GetAssociativeDataWvmEnum: { w: 'w' },
             BTGlobalTreeNodeInfoFromJSONTyped: value => value,
@@ -27,15 +35,24 @@ function harness(storage = new Map(), options = {}) {
     });
     const calls = { create: 0, writes: [], reads: 0 };
     const restriction = { response: new Response(JSON.stringify({ message: 'Free accounts only allow access to public documents. Upgrade your account to get full access to private documents.' }), { status: 409 }) };
-    const onshape = { server: 'https://cad.onshape.com', userId: options.user || 'user', freeUser: false,
+    const server = 'https://cad.onshape.com';
+    const userApi = new BaseAPI(new Configuration({
+        basePath: 'https://ftconshape.example/inserttool/api/v10',
+        headers: { 'X-Server': server, 'X-Special-Header': 'ONSHAPEAPIPROXY' },
+        fetchApi: async (_url, init) => {
+            calls.identityHeaders = new Headers(init.headers);
+            if (options.identityError) throw new Error('identity unavailable');
+            return Response.json({ id: options.user || 'user' });
+        },
+    }));
+    userApi.sessionInfo = async (initOverrides) => {
+        const response = await userApi.request({ path: '/users/sessioninfo', method: 'GET' }, initOverrides);
+        return response.json();
+    };
+    const onshape = { server, userId: options.user || 'user', freeUser: false,
         getAccessToken: apiExports.OnshapeAPI.prototype.getAccessToken,
         access_token: 'test-access-token', expires_token: new Date(Date.now() + 60000),
-        userApi: { sessionInfo: async (init) => {
-            assert.equal(init.headers.Authorization, 'Bearer test-access-token');
-            calls.identityAuthenticated = true;
-            if (options.identityError) throw new Error('identity unavailable');
-            return { id: options.user || 'user' };
-        } },
+        userApi,
         globalTreeNodesApi: { globalTreeNodesMagic: async () => ({ items: [] }) },
         documentApi: { createDocument: async () => { calls.create++; throw options.error || restriction; } },
         blobElementApi: {
@@ -149,7 +166,9 @@ test('launches without user IDs resolve identity before reading storage and igno
     storage.set(unscoped, '{"favorited":[{"id":"unscoped"}]}');
     const alice = harness(storage, { user: 'alice' }); alice.onshape.userId = '';
     await alice.prefs.initUserPreferences('App');
-    assert.equal(alice.calls.identityAuthenticated, true);
+    assert.equal(alice.calls.identityHeaders.get('Authorization'), 'Bearer test-access-token');
+    assert.equal(alice.calls.identityHeaders.get('X-Server'), alice.onshape.server);
+    assert.equal(alice.calls.identityHeaders.get('X-Special-Header'), 'ONSHAPEAPIPROXY');
     assert.equal((await alice.prefs.getAllOfMagicType('favorited')).length, 0);
     await alice.prefs.addMagicNode({ id: 'alice-part' }, 'favorited');
     const bob = harness(storage, { user: 'bob' }); bob.onshape.userId = '';

@@ -162,9 +162,11 @@ export class Preferences {
         // Launch URLs need not contain a user ID; never share persistent data under an empty identity.
         let userId: string;
         try {
-            // This generated SDK method omits OAuth headers, unlike document APIs.
-            userId = (await this.onshape.userApi.sessionInfo({
-                headers: { Authorization: await this.onshape.getAccessToken() },
+            // This SDK method omits OAuth authentication. Preserve the configured proxy headers.
+            userId = (await this.onshape.userApi.sessionInfo(async ({ init }) => {
+                const headers = new Headers(init.headers);
+                headers.set('Authorization', await this.onshape.getAccessToken());
+                return { headers };
             })).id;
         } catch { /* Use session-only local preferences. */ }
         this.onshape.userId = userId || '';
